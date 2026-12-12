@@ -100,21 +100,21 @@ def gitdata1 = new ByteArrayOutputStream()
 def gitdata2 = new ByteArrayOutputStream()
 def gitdata3 = new ByteArrayOutputStream()
 // change this line to /* if not using git
-exec {
-    commandLine "git", "--no-pager", "show", "-s",
-            "--format=from commit %H"
-    standardOutput = gitdata1
-}
-exec {
-    commandLine "git", "--no-pager", "show", "-s",
-            "--date=format:%H:%M:%S GMT%z %a %b %d %Y",
-            "--format=of %ad"
-    standardOutput = gitdata2
-}
-exec {
-    commandLine "git", "branch", "--show-current"
-    standardOutput = gitdata3
-}
+//exec {
+//    commandLine "git", "--no-pager", "show", "-s",
+//            "--format=from commit %H"
+//    standardOutput = gitdata1
+//}
+//exec {
+//    commandLine "git", "--no-pager", "show", "-s",
+//            "--date=format:%H:%M:%S GMT%z %a %b %d %Y",
+//            "--format=of %ad"
+//    standardOutput = gitdata2
+//}
+//exec {
+//    commandLine "git", "branch", "--show-current"
+//    standardOutput = gitdata3
+//}
 
 // When rsvg-convert is available, the timestamped SVG overrides the checked-in
 // fallback PNG. Standard Android/F-Droid builds can use the fallback as-is.
@@ -186,8 +186,8 @@ android {
         if (applicationIdProperty != null) {
             applicationId APPLICATION_ID
         }
-        versionCode 89
-        versionName "2.8.0"
+        versionCode 88
+        versionName "2.7.1"
         minSdk 26
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         //noinspection ExpiredTargetSdkVersion
@@ -235,7 +235,6 @@ dependencies {
     implementation 'com.google.android.material:material:1.4.0'
     implementation 'androidx.core:core:1.5.0'
     testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'androidx.test:core:1.5.0'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.2.0'

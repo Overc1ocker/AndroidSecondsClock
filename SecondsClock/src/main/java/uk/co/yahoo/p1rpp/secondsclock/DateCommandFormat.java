@@ -48,31 +48,23 @@ final class DateCommandFormat {
     static final class FormattedPattern {
         final String pattern;
         final List<PatternRange> timeRanges;
-        final int widgetLinePriority;
 
-        FormattedPattern(String pattern, List<PatternRange> timeRanges, int widgetLinePriority) {
+        FormattedPattern(String pattern, List<PatternRange> timeRanges) {
             this.pattern = pattern;
             this.timeRanges = timeRanges;
-            this.widgetLinePriority = widgetLinePriority;
         }
     }
 
     /** Builds the TextClock pattern and identifies only the parts displaying time. */
     static FormattedPattern toTextClockPatternWithTimeRanges(
             String format, Long nextAlarmTime) {
-        return toTextClockPatternWithTimeRanges(format, nextAlarmTime, false);
-    }
-
-    static FormattedPattern toTextClockPatternWithTimeRanges(
-            String format, Long nextAlarmTime, boolean parseWidgetLinePriority) {
         if (format == null || format.isEmpty()) {
-            return new FormattedPattern("", Collections.emptyList(), 0);
+            return new FormattedPattern("", new ArrayList<PatternRange>());
         }
         StringBuilder result = new StringBuilder();
         List<PatternRange> timeRanges = new ArrayList<>();
         Date now = new Date();
         int index = 0;
-        int widgetLinePriority = 0;
         while (index < format.length()) {
             if (format.startsWith(ALARM_START, index)) {
                 int contentStart = index + ALARM_START.length();
@@ -98,10 +90,7 @@ final class DateCommandFormat {
                     if (selectedStart < selectedEnd) {
                         FormattedPattern selectedFormat = toDatePatternWithTimeRanges(
                                 format.substring(selectedStart, selectedEnd),
-                                referenceDate, parseWidgetLinePriority);
-                        if (selectedFormat.widgetLinePriority != 0) {
-                            widgetLinePriority = selectedFormat.widgetLinePriority;
-                        }
+                                referenceDate);
                         if (nextAlarmTime == null) {
                             appendPattern(result, timeRanges, selectedFormat);
                         } else {
@@ -127,17 +116,13 @@ final class DateCommandFormat {
 
             int nextTag = nextTagIndex(format, index);
             int segmentEnd = nextTag < 0 ? format.length() : nextTag;
-            FormattedPattern segment = toDatePatternWithTimeRanges(
-                    format.substring(index, segmentEnd), now, parseWidgetLinePriority);
-            appendPattern(result, timeRanges, segment);
-            if (segment.widgetLinePriority != 0) {
-                widgetLinePriority = segment.widgetLinePriority;
-            }
+            appendPattern(result, timeRanges, toDatePatternWithTimeRanges(
+                    format.substring(index, segmentEnd), now));
             index = segmentEnd;
         }
         String pattern = result.toString();
         return new FormattedPattern(
-                pattern, mergeTimeRanges(pattern, timeRanges, true), widgetLinePriority);
+                pattern, mergeTimeRanges(pattern, timeRanges, true));
     }
 
     /** Selects conditional text while retaining date tokens for other parsers. */
@@ -199,7 +184,7 @@ final class DateCommandFormat {
         return -1;
     }
 
-    static int alarmEndIndex(String format, int start) {
+    private static int alarmEndIndex(String format, int start) {
         for (int index = start; index < format.length();) {
             if (format.startsWith("%%", index)) {
                 index += 2;
@@ -227,11 +212,10 @@ final class DateCommandFormat {
     }
 
     private static FormattedPattern toDatePatternWithTimeRanges(
-            String format, Date referenceDate, boolean parseWidgetLinePriority) {
+            String format, Date referenceDate) {
         StringBuilder pattern = new StringBuilder();
         StringBuilder literal = new StringBuilder();
         List<PatternRange> timeRanges = new ArrayList<>();
-        int widgetLinePriority = 0;
         for (int index = 0; index < format.length();) {
             char current = format.charAt(index);
             if (current != '%') {
@@ -248,11 +232,6 @@ final class DateCommandFormat {
 
             char conversion = format.charAt(index + 1);
             int end = index + 2;
-            if (parseWidgetLinePriority && conversion >= '1' && conversion <= '9') {
-                widgetLinePriority = conversion - '0';
-                index = end;
-                continue;
-            }
             String patternConversion;
             if (conversion == ':' && end < format.length()
                     && format.charAt(end) == 'z') {
@@ -286,7 +265,7 @@ final class DateCommandFormat {
         flushLiteral(pattern, literal);
         String result = pattern.toString();
         return new FormattedPattern(
-                result, mergeTimeRanges(result, timeRanges, true), widgetLinePriority);
+                result, mergeTimeRanges(result, timeRanges, true));
     }
 
     /** Renders an alarm branch to literal text while retaining time-field ranges. */

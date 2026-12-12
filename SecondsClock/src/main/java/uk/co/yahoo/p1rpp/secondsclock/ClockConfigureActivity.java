@@ -87,7 +87,6 @@ public class ClockConfigureActivity extends ConfigureActivity
     private static final int TEXT_STYLE_EMOJI = SHOW_NEXT_ALARM + 1;
     private static final int ANALOG_MODE = TEXT_STYLE_EMOJI + 1;
     private static final int SHOW_SECONDS = ANALOG_MODE + 1;
-    private static final int LINE_COLORS = SHOW_SECONDS + 1;
 
     // Conversion between threshold slider and numeric value
     private int m_fgcolour;
@@ -308,6 +307,24 @@ public class ClockConfigureActivity extends ConfigureActivity
         addClockTokenRow(guide,
                 R.string.format_token_newline, "%n",
                 R.string.format_token_percent, "%%");
+        addClockTokenSection(guide, R.string.weather_format_section);
+        addClockTokenRow(guide,
+                R.string.weather_token_icon, "%{icon}",
+                R.string.weather_token_condition, "%{condition}");
+        addClockTokenRow(guide,
+                R.string.weather_token_temp, "%{temp}",
+                R.string.weather_token_feels, "%{feels}");
+        addClockTokenRow(guide,
+                R.string.weather_token_high, "%{high}",
+                R.string.weather_token_low, "%{low}");
+        addClockTokenRow(guide,
+                R.string.weather_token_humidity, "%{humidity}",
+                R.string.weather_token_wind, "%{wind}");
+        addClockTokenRow(guide,
+                R.string.weather_token_winddir, "%{winddir}", "%{winddir}".length());
+        TextView weatherHint = new TextView(this);
+        weatherHint.setText(R.string.weather_format_hint);
+        guide.addView(weatherHint, lpMatchWrap);
         addClockTokenSection(guide, R.string.widget_format_other_section);
         addClockTokenRow(guide, R.string.format_token_large_line, "%L", 2);
         addClockTokenRow(guide,
@@ -318,8 +335,6 @@ public class ClockConfigureActivity extends ConfigureActivity
         TextView landscapeHint = new TextView(this);
         landscapeHint.setText(R.string.clock_format_landscape_emphasis_hint);
         guide.addView(landscapeHint, lpMatchWrap);
-        addClockTokenRow(guide,
-                R.string.format_token_random_color, "%Q", 2);
         addClockTokenSection(guide, R.string.widget_format_alarm_section);
         addClockTokenRow(guide, R.string.format_token_alarm, "%<%>", 2);
         addClockTokenRow(guide, R.string.format_token_alarm_alternative, "%|", 2);
@@ -426,8 +441,6 @@ public class ClockConfigureActivity extends ConfigureActivity
             case SHOW_NEXT_ALARM: doToast(R.string.next_alarm_source_help); return true;
             case ANALOG_MODE: doToast(R.string.clock_analog_mode_help); return true;
             case SHOW_SECONDS: doToast(R.string.clock_show_seconds_help); return true;
-            case LINE_COLORS:
-                doToast(R.string.line_color_automatic_help); return true;
             case DISPLAYBUTTON: doToast(R.string.setdisplayhelp); return true;
             case DIMBUTTON: doToast(R.string.setdimminghelp); return true;
             case CURRENTLUX: doToast(R.string.luxhelp); return true;
@@ -579,11 +592,6 @@ public class ClockConfigureActivity extends ConfigureActivity
                 m_prefs.edit().putBoolean("CshowNextAlarm", isChecked).commit();
                 m_clockView.updateLayout();
                 break;
-            case LINE_COLORS:
-                m_prefs.edit().putBoolean(
-                        LineColors.enabledKey("C"), isChecked).commit();
-                m_clockView.updateLayout();
-                break;
             case ANALOG_MODE:
                 m_prefs.edit().putBoolean("CanalogMode", isChecked).commit();
                 m_clockView.updateLayout();
@@ -667,14 +675,6 @@ public class ClockConfigureActivity extends ConfigureActivity
             showNextAlarm.setOnLongClickListener(this);
             showNextAlarm.setOnCheckedChangeListener(this);
             lboxes.addView(showNextAlarm);
-            CheckBox automaticColors = new CheckBox(this);
-            automaticColors.setId(LINE_COLORS);
-            automaticColors.setText(R.string.line_color_automatic);
-            automaticColors.setChecked(
-                    LineColors.automaticEnabled(m_prefs, "C"));
-            automaticColors.setOnLongClickListener(this);
-            automaticColors.setOnCheckedChangeListener(this);
-            lboxes.addView(automaticColors);
             CheckBox analogMode = new CheckBox(this);
             analogMode.setId(ANALOG_MODE);
             analogMode.setText(R.string.clock_analog_mode);

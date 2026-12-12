@@ -8,19 +8,13 @@ import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -34,14 +28,8 @@ public class GlobalSettingsActivity extends Activity_common
     private static final int NEW_WIDGET_DEFAULTS_ID = SYSTEM_CLOCK_HELP_ID + 3;
     private static final int DONE_ID = SYSTEM_CLOCK_HELP_ID + 4;
     private static final int ALARM_MAX_AGE_ID = DONE_ID + 1;
-    private static final int LINE_COLOR_HELP_ID = DONE_ID + 2;
-    private static final int LINE_COLOR_PROFILE_ID = DONE_ID + 3;
-    private static final int LINE_COLOR_COPY_ID = DONE_ID + 4;
-    private static final int LINE_COLOR_REGENERATE_ID = DONE_ID + 5;
-    private static final int CLOCK_HINT_HELP_ID = LINE_COLOR_REGENERATE_ID + 1;
-    private static final int CLOCK_HINT_CHECK_ID = CLOCK_HINT_HELP_ID + 1;
-    private EditText lineColorSeedInput;
-    private boolean lineColorSeedDirty;
+    private static final int WEATHER_LOCATION_ID = ALARM_MAX_AGE_ID + 1;
+    private static final int WEATHER_UNITS_ID = WEATHER_LOCATION_ID + 1;
 
     @Override
     protected void onCreate(android.os.Bundle savedInstanceState) {
@@ -74,27 +62,6 @@ public class GlobalSettingsActivity extends Activity_common
         help.setGravity(Gravity.CENTER_HORIZONTAL);
         page.addView(help, matchWrap());
 
-        addHeading(page, R.string.fullscreen_clock, CLOCK_HINT_HELP_ID);
-        CheckBox hideClockHint = new CheckBox(this);
-        hideClockHint.setId(CLOCK_HINT_CHECK_ID);
-        hideClockHint.setText(R.string.clock_system_bars_hint_setting);
-        hideClockHint.setChecked(m_prefs.getBoolean(
-                ClockActivity.PREF_SYSTEM_BARS_HINT_DISABLED, false));
-        hideClockHint.setOnCheckedChangeListener((buttonView, isChecked) ->
-                m_prefs.edit()
-                        .putBoolean(
-                                ClockActivity.PREF_SYSTEM_BARS_HINT_DISABLED,
-                                isChecked)
-                        .apply());
-        hideClockHint.setOnLongClickListener(view -> {
-            doToast(R.string.clock_system_bars_hint_setting_help);
-            return true;
-        });
-        page.addView(hideClockHint, matchWrap());
-        TextView clockHintHelp = new TextView(this);
-        clockHintHelp.setText(R.string.clock_system_bars_hint_setting_help);
-        page.addView(clockHintHelp, matchWrap());
-
         addHeading(page, R.string.system_clock_settings_title,
                 SYSTEM_CLOCK_HELP_ID);
         addSystemClockStatus(page);
@@ -117,7 +84,23 @@ public class GlobalSettingsActivity extends Activity_common
         addButton(page,
                 getString(R.string.alarm_max_age_button, ageOptions[selectedAge]),
                 ALARM_MAX_AGE_ID, R.string.alarm_age_settings_help);
-        addLineColorSettings(page);
+
+        addHeading(page, R.string.weather_settings_title, 0);
+        TextView weatherHelp = new TextView(this);
+        weatherHelp.setText(R.string.weather_settings_help);
+        weatherHelp.setGravity(Gravity.CENTER_HORIZONTAL);
+        page.addView(weatherHelp, matchWrap());
+        String weatherLocation = WeatherManager.location(this);
+        addButton(page, getString(R.string.weather_location_button,
+                weatherLocation.isEmpty()
+                        ? getString(R.string.weather_location_not_set)
+                        : weatherLocation),
+                WEATHER_LOCATION_ID, R.string.weather_settings_help);
+        addButton(page, getString(R.string.weather_units_button,
+                WeatherManager.isFahrenheit(this)
+                        ? getString(R.string.weather_fahrenheit)
+                        : getString(R.string.weather_celsius)),
+                WEATHER_UNITS_ID, R.string.weather_settings_help);
 
         addHeading(page, R.string.new_widget_defaults_title, 0);
         TextView defaultsHelp = new TextView(this);
@@ -138,12 +121,6 @@ public class GlobalSettingsActivity extends Activity_common
     }
 
     @Override
-    protected void onPause() {
-        saveLineColorSeed();
-        super.onPause();
-    }
-
-    @Override
     public boolean onLongClick(View view) {
         if (view.getId() == SYSTEM_CLOCK_HELP_ID
                 || view.getId() == SYSTEM_CLOCK_OVERRIDE_ID
@@ -159,16 +136,9 @@ public class GlobalSettingsActivity extends Activity_common
             doToast(R.string.alarm_age_settings_help);
             return true;
         }
-        if (view.getId() == LINE_COLOR_HELP_ID
-                || view.getId() == LINE_COLOR_PROFILE_ID
-                || view.getId() == LINE_COLOR_COPY_ID
-                || view.getId() == LINE_COLOR_REGENERATE_ID) {
-            doToast(R.string.line_color_settings_help);
-            return true;
-        }
-        if (view.getId() == CLOCK_HINT_HELP_ID
-                || view.getId() == CLOCK_HINT_CHECK_ID) {
-            doToast(R.string.clock_system_bars_hint_setting_help);
+        if (view.getId() == WEATHER_LOCATION_ID
+                || view.getId() == WEATHER_UNITS_ID) {
+            doToast(R.string.weather_settings_help);
             return true;
         }
         return false;
@@ -194,19 +164,11 @@ public class GlobalSettingsActivity extends Activity_common
             case ALARM_MAX_AGE_ID:
                 chooseAlarmMaxAge();
                 break;
-            case LINE_COLOR_PROFILE_ID:
-                saveLineColorSeed();
-                chooseLineColorProfile();
+            case WEATHER_LOCATION_ID:
+                chooseWeatherLocation();
                 break;
-            case LINE_COLOR_COPY_ID:
-                saveLineColorSeed();
-                copyLineColorSeed();
-                break;
-            case LINE_COLOR_REGENERATE_ID:
-                if (lineColorSeedInput != null) {
-                    lineColorSeedInput.setText(LineColors.newSeed());
-                }
-                saveLineColorSeed();
+            case WEATHER_UNITS_ID:
+                chooseWeatherUnits();
                 break;
             case DONE_ID:
                 finish();
@@ -226,120 +188,6 @@ public class GlobalSettingsActivity extends Activity_common
                     : getString(R.string.system_clock_override_status, label));
         }
         parent.addView(status, matchWrap());
-    }
-
-    private void addLineColorSettings(LinearLayout page) {
-        addHeading(page, R.string.line_color_settings_title,
-                LINE_COLOR_HELP_ID);
-        TextView help = new TextView(this);
-        help.setText(R.string.line_color_settings_help);
-        help.setGravity(Gravity.CENTER_HORIZONTAL);
-        page.addView(help, matchWrap());
-
-        Button profile = addButton(page, R.string.line_color_profile_button,
-                LINE_COLOR_PROFILE_ID, R.string.line_color_settings_help);
-        profile.setText(lineColorProfileButtonText());
-
-        TextView seedLabel = new TextView(this);
-        seedLabel.setText(R.string.line_color_seed_label);
-        seedLabel.setPadding(0, dp(6), 0, 0);
-        page.addView(seedLabel, matchWrap());
-        lineColorSeedInput = new EditText(this);
-        lineColorSeedInput.setSingleLine(true);
-        lineColorSeedInput.setText(m_prefs.getString(
-                LineColors.SEED_KEY, LineColors.DEFAULT_SEED));
-        lineColorSeedInput.setHint(R.string.line_color_seed_hint);
-        lineColorSeedInput.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(
-                    CharSequence text, int start, int count, int after) {}
-            @Override public void onTextChanged(
-                    CharSequence text, int start, int before, int count) {}
-            @Override public void afterTextChanged(Editable text) {
-                m_prefs.edit().putString(
-                        LineColors.SEED_KEY, text.toString()).apply();
-                lineColorSeedDirty = true;
-            }
-        });
-        lineColorSeedInput.setOnFocusChangeListener((view, focused) -> {
-            if (!focused) saveLineColorSeed();
-        });
-        page.addView(lineColorSeedInput, matchWrap());
-
-        LinearLayout seedButtons = new LinearLayout(this);
-        seedButtons.setOrientation(LinearLayout.HORIZONTAL);
-        Button copy = makeButton(R.string.line_color_copy_seed,
-                LINE_COLOR_COPY_ID, R.string.line_color_settings_help);
-        Button regenerate = makeButton(R.string.line_color_regenerate_seed,
-                LINE_COLOR_REGENERATE_ID, R.string.line_color_settings_help);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0F);
-        seedButtons.addView(copy, half);
-        seedButtons.addView(regenerate, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0F));
-        page.addView(seedButtons, matchWrap());
-    }
-
-    private Button makeButton(int label, int id, int helpResource) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setId(id);
-        button.setAllCaps(false);
-        button.setOnClickListener(this);
-        button.setOnLongClickListener(view -> {
-            doToast(helpResource);
-            return true;
-        });
-        return button;
-    }
-
-    private String lineColorProfileButtonText() {
-        String[] profiles = getResources().getStringArray(
-                R.array.line_color_profiles);
-        int selected = m_prefs.getInt(LineColors.PROFILE_KEY, LineColors.NORMAL);
-        if (selected < 0 || selected >= profiles.length) selected = LineColors.NORMAL;
-        return getString(R.string.line_color_profile_button, profiles[selected]);
-    }
-
-    private void chooseLineColorProfile() {
-        String[] profiles = getResources().getStringArray(
-                R.array.line_color_profiles);
-        int selected = m_prefs.getInt(LineColors.PROFILE_KEY, LineColors.NORMAL);
-        if (selected < 0 || selected >= profiles.length) selected = LineColors.NORMAL;
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.line_color_profile_title)
-                .setSingleChoiceItems(R.array.line_color_profiles, selected,
-                        (dialog, which) -> {
-                            m_prefs.edit().putInt(
-                                    LineColors.PROFILE_KEY, which).apply();
-                            LineColors.notifyChanged(this);
-                            dialog.dismiss();
-                            renderAgain();
-                        })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    private void saveLineColorSeed() {
-        if (lineColorSeedInput == null) return;
-        m_prefs.edit().putString(LineColors.SEED_KEY,
-                lineColorSeedInput.getText().toString()).apply();
-        if (lineColorSeedDirty) {
-            lineColorSeedDirty = false;
-            LineColors.notifyChanged(this);
-        }
-    }
-
-    private void copyLineColorSeed() {
-        String seed = lineColorSeedInput == null
-                ? m_prefs.getString(LineColors.SEED_KEY, LineColors.DEFAULT_SEED)
-                : lineColorSeedInput.getText().toString();
-        ClipboardManager clipboard = (ClipboardManager)
-                getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText(
-                    getString(R.string.line_color_seed_label), seed));
-            doToast(R.string.line_color_seed_copied);
-        }
     }
 
     private void addHeading(LinearLayout parent, int label, int id) {
@@ -379,6 +227,50 @@ public class GlobalSettingsActivity extends Activity_common
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+
+    private void chooseWeatherLocation() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint(R.string.weather_location_hint);
+        input.setText(WeatherManager.location(this));
+        input.setSelection(input.getText().length());
+        int padding = dp(20);
+        LinearLayout container = new LinearLayout(this);
+        container.setPadding(padding, dp(8), padding, 0);
+        container.addView(input, matchWrap());
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.weather_location_title)
+                .setMessage(R.string.weather_location_message)
+                .setView(container)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    WeatherManager.setLocation(this,
+                            input.getText().toString());
+                    refreshWidgets();
+                    renderAgain();
+                    doToast(R.string.weather_location_saved);
+                })
+                .show();
+    }
+
+    private void chooseWeatherUnits() {
+        String[] options = {
+                getString(R.string.weather_fahrenheit),
+                getString(R.string.weather_celsius)
+        };
+        int selected = WeatherManager.isFahrenheit(this) ? 0 : 1;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.weather_units_title)
+                .setSingleChoiceItems(options, selected, (dialog, which) -> {
+                    WeatherManager.setUnit(this, which == 0);
+                    dialog.dismiss();
+                    refreshWidgets();
+                    renderAgain();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void chooseAlarmMaxAge() {
